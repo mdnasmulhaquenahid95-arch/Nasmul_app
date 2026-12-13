@@ -1,15 +1,15 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:http/http.dart' as http;
+import 'package:image_picker/image_picker.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:video_player/video_player.dart';
 
 const String kBaseUrl = 'https://nasmul.onrender.com';
-const String kCurrentUserId = '1';
-const String kCurrentUserName = 'মো:নাজমুল হক নাহিদ';
 
 void main() {
   runApp(const NasmulApp());
@@ -25,24 +25,139 @@ class NasmulColors {
   static const pink = Color(0xFFDB2777);
 }
 
-class NasmulApp extends StatelessWidget {
-  const NasmulApp({super.key});
+class AppLang {
+  final String code;
+  final String name;
+  final String home;
+  final String search;
+  final String ai;
+  final String profile;
+  final String postBtn;
+  final String logout;
 
-  @override
-  Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'নাজমুল - Nasmul Social, Search & AI',
-      debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        scaffoldBackgroundColor: NasmulColors.bg,
-        textTheme: GoogleFonts.hindSiliguriTextTheme().apply(
-          bodyColor: NasmulColors.textDark,
-          displayColor: NasmulColors.textDark,
-        ),
-        colorScheme: ColorScheme.fromSeed(seedColor: NasmulColors.blue),
-        useMaterial3: true,
-      ),
-      home: const MainShellScreen(),
+  const AppLang({
+    required this.code,
+    required this.name,
+    required this.home,
+    required this.search,
+    required this.ai,
+    required this.profile,
+    required this.postBtn,
+    required this.logout,
+  });
+}
+
+const List<AppLang> kLanguages = [
+  AppLang(code: 'bn', name: 'বাংলা (Bengali)', home: 'হোম', search: 'অনুসন্ধান', ai: 'এআই স্টুডিও', profile: 'প্রোফাইল', postBtn: '+ পোস্ট করুন', logout: 'লগআউট'),
+  AppLang(code: 'en', name: 'English', home: 'Home', search: 'Search', ai: 'AI Studio', profile: 'Profile', postBtn: '+ Create Post', logout: 'Log Out'),
+  AppLang(code: 'ar', name: 'العربية (Arabic)', home: 'الرئيسية', search: 'بحث', ai: 'الذكاء', profile: 'الملف', postBtn: '+ نشر', logout: 'خروج'),
+  AppLang(code: 'hi', name: 'हिन्दी (Hindi)', home: 'होम', search: 'खोजें', ai: 'एआई स्टूडियो', profile: 'प्रोफ़ाइल', postBtn: '+ पोस्ट करें', logout: 'लॉग आउट'),
+  AppLang(code: 'ur', name: 'اردو (Urdu)', home: 'ہوم', search: 'تلاش', ai: 'اے آئی', profile: 'پروفائل', postBtn: '+ پوسٹ', logout: 'لاگ آؤٹ'),
+  AppLang(code: 'es', name: 'Español (Spanish)', home: 'Inicio', search: 'Buscar', ai: 'IA Studio', profile: 'Perfil', postBtn: '+ Publicar', logout: 'Salir'),
+  AppLang(code: 'fr', name: 'Français (French)', home: 'Accueil', search: 'Chercher', ai: 'IA Studio', profile: 'Profil', postBtn: '+ Publier', logout: 'Déconnexion'),
+  AppLang(code: 'de', name: 'Deutsch (German)', home: 'Start', search: 'Suche', ai: 'KI Studio', profile: 'Profil', postBtn: '+ Posten', logout: 'Abmelden'),
+  AppLang(code: 'zh', name: '中文 (Chinese)', home: '首页', search: '搜索', ai: 'AI 工作室', profile: '个人', postBtn: '+ 发布', logout: '退出'),
+  AppLang(code: 'ja', name: '日本語 (Japanese)', home: 'ホーム', search: '検索', ai: 'AIスタジオ', profile: 'プロフィール', postBtn: '+ 投稿', logout: 'ログアウト'),
+  AppLang(code: 'ko', name: '한국어 (Korean)', home: '홈', search: '검색', ai: 'AI 스튜디오', profile: '프로필', postBtn: '+ 게시', logout: '로그아웃'),
+  AppLang(code: 'tr', name: 'Türkçe (Turkish)', home: 'Ana Sayfa', search: 'Ara', ai: 'AI Stüdyo', profile: 'Profil', postBtn: '+ Paylaş', logout: 'Çıkış'),
+  AppLang(code: 'pt', name: 'Português (Portuguese)', home: 'Início', search: 'Buscar', ai: 'IA Estúdio', profile: 'Perfil', postBtn: '+ Postar', logout: 'Sair'),
+  AppLang(code: 'ru', name: 'Русский (Russian)', home: 'Главная', search: 'Поиск', ai: 'ИИ Студия', profile: 'Профиль', postBtn: '+ Пост', logout: 'Выйти'),
+  AppLang(code: 'id', name: 'Bahasa Indonesia', home: 'Beranda', search: 'Cari', ai: 'AI Studio', profile: 'Profil', postBtn: '+ Posting', logout: 'Keluar'),
+];
+
+class AppUser {
+  final String id;
+  final String name;
+  final String handle;
+  final String bio;
+  final String work;
+  final String education;
+  final String avatar;
+  final String cover;
+  final List<String> friends;
+  final List<String> requests;
+
+  const AppUser({
+    required this.id,
+    required this.name,
+    required this.handle,
+    required this.bio,
+    required this.work,
+    required this.education,
+    required this.avatar,
+    required this.cover,
+    required this.friends,
+    required this.requests,
+  });
+
+  factory AppUser.fromJson(Map<String, dynamic> json) {
+    String fixUrl(String? u) {
+      if (u == null || u.isEmpty) return '';
+      return u.startsWith('/') ? '$kBaseUrl$u' : u;
+    }
+
+    final rawFriends = (json['friends'] as List<dynamic>?) ?? [];
+    final rawReqs = (json['requests'] as List<dynamic>?) ?? [];
+    return AppUser(
+      id: (json['id'] ?? '').toString(),
+      name: (json['name'] ?? 'ব্যবহারকারী').toString(),
+      handle: (json['handle'] ?? '@user').toString(),
+      bio: (json['bio'] ?? '').toString(),
+      work: (json['work'] ?? '').toString(),
+      education: (json['education'] ?? '').toString(),
+      avatar: fixUrl(json['avatar']?.toString()),
+      cover: fixUrl(json['cover']?.toString()),
+      friends: rawFriends.map((e) => e.toString()).toList(),
+      requests: rawReqs.map((e) => e.toString()).toList(),
+    );
+  }
+}
+
+class AppNotification {
+  final dynamic id;
+  final String title;
+  final String desc;
+  final String time;
+  final bool unread;
+
+  const AppNotification({
+    required this.id,
+    required this.title,
+    required this.desc,
+    required this.time,
+    required this.unread,
+  });
+
+  factory AppNotification.fromJson(Map<String, dynamic> json) {
+    return AppNotification(
+      id: json['id'],
+      title: (json['title'] ?? '').toString(),
+      desc: (json['desc'] ?? '').toString(),
+      time: (json['time'] ?? '').toString(),
+      unread: json['unread'] == true,
+    );
+  }
+}
+
+class MessengerMsg {
+  final String senderId;
+  final String senderName;
+  final String text;
+  final String time;
+
+  const MessengerMsg({
+    required this.senderId,
+    required this.senderName,
+    required this.text,
+    required this.time,
+  });
+
+  factory MessengerMsg.fromJson(Map<String, dynamic> json) {
+    return MessengerMsg(
+      senderId: (json['senderId'] ?? '').toString(),
+      senderName: (json['senderName'] ?? '').toString(),
+      text: (json['text'] ?? '').toString(),
+      time: (json['time'] ?? '').toString(),
     );
   }
 }
@@ -62,30 +177,34 @@ class PostComment {
 
 class FeedPost {
   final dynamic id;
+  final String authorId;
   final String author;
   final String category;
   final String timeAndViews;
   final String title;
   final String body;
-  final String? videoUrl;
+  final String? mediaUrl;
+  final String? mediaType;
   int likes;
   bool isLiked;
   final List<PostComment> comments;
 
   FeedPost({
     required this.id,
+    required this.authorId,
     required this.author,
     required this.category,
     required this.timeAndViews,
     required this.title,
     required this.body,
-    this.videoUrl,
+    this.mediaUrl,
+    this.mediaType,
     this.likes = 0,
     this.isLiked = false,
     List<PostComment>? comments,
   }) : comments = comments ?? [];
 
-  factory FeedPost.fromJson(Map<String, dynamic> json) {
+  factory FeedPost.fromJson(Map<String, dynamic> json, String currentUserId) {
     final reactions = (json['reactions'] as Map<String, dynamic>?) ?? {};
     int totalReacts = 0;
     for (final v in reactions.values) {
@@ -102,14 +221,16 @@ class FeedPost {
 
     return FeedPost(
       id: json['id'],
+      authorId: (json['authorId'] ?? '').toString(),
       author: (json['name'] ?? 'ব্যবহারকারী').toString(),
       category: (json['category'] ?? 'সাধারণ').toString(),
       timeAndViews: '$time • 👁️ $views ভিউ',
       title: (json['title'] ?? '').toString(),
       body: (json['text'] ?? '').toString(),
-      videoUrl: (rawMedia != null && rawMedia.isNotEmpty && json['mediaType'] == 'video') ? rawMedia : null,
+      mediaUrl: (rawMedia != null && rawMedia.isNotEmpty) ? rawMedia : null,
+      mediaType: json['mediaType']?.toString(),
       likes: totalReacts,
-      isLiked: userReacts.containsKey(kCurrentUserId),
+      isLiked: userReacts.containsKey(currentUserId),
       comments: rawComments.map((c) => PostComment.fromJson(c as Map<String, dynamic>)).toList(),
     );
   }
@@ -127,8 +248,229 @@ class ChatMessage {
   const ChatMessage({required this.role, required this.text});
 }
 
+Future<String?> uploadFileToServer(File file) async {
+  try {
+    final req = http.MultipartRequest('POST', Uri.parse('$kBaseUrl/api/upload'));
+    req.files.add(await http.MultipartFile.fromPath('file', file.path));
+    final streamed = await req.send().timeout(const Duration(seconds: 60));
+    final res = await http.Response.fromStream(streamed);
+    if (res.statusCode == 200) {
+      final data = jsonDecode(utf8.decode(res.bodyBytes)) as Map<String, dynamic>;
+      if (data['ok'] == true && data['url'] != null) {
+        final u = data['url'].toString();
+        return u.startsWith('/') ? '$kBaseUrl$u' : u;
+      }
+    }
+  } catch (_) {}
+  return null;
+}
+
+class NasmulApp extends StatefulWidget {
+  const NasmulApp({super.key});
+
+  @override
+  State<NasmulApp> createState() => _NasmulAppState();
+}
+
+class _NasmulAppState extends State<NasmulApp> {
+  AppUser? _currentUser;
+  AppLang _lang = kLanguages[0];
+
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      title: 'নাজমুল - Nasmul Social, Search & AI',
+      debugShowCheckedModeBanner: false,
+      theme: ThemeData(
+        scaffoldBackgroundColor: NasmulColors.bg,
+        textTheme: GoogleFonts.hindSiliguriTextTheme().apply(
+          bodyColor: NasmulColors.textDark,
+          displayColor: NasmulColors.textDark,
+        ),
+        colorScheme: ColorScheme.fromSeed(seedColor: NasmulColors.blue),
+        useMaterial3: true,
+      ),
+      home: _currentUser == null
+          ? AuthScreen(onAuthenticated: (u) => setState(() => _currentUser = u))
+          : MainShellScreen(
+              currentUser: _currentUser!,
+              lang: _lang,
+              onUserUpdated: (u) => setState(() => _currentUser = u),
+              onChangeLang: (l) => setState(() => _lang = l),
+              onLogout: () => setState(() => _currentUser = null),
+            ),
+    );
+  }
+}
+
+// ==========================================
+// LOGIN & SIGN UP SCREEN
+// ==========================================
+class AuthScreen extends StatefulWidget {
+  final Function(AppUser) onAuthenticated;
+  const AuthScreen({super.key, required this.onAuthenticated});
+
+  @override
+  State<AuthScreen> createState() => _AuthScreenState();
+}
+
+class _AuthScreenState extends State<AuthScreen> {
+  bool _isLogin = true;
+  bool _loading = false;
+  String? _error;
+  final _nameCtrl = TextEditingController();
+  final _contactCtrl = TextEditingController();
+  final _passwordCtrl = TextEditingController();
+
+  Future<void> _submit() async {
+    final contact = _contactCtrl.text.trim();
+    final password = _passwordCtrl.text;
+    final name = _nameCtrl.text.trim();
+
+    if (contact.isEmpty || password.length < 8 || (!_isLogin && name.isEmpty)) {
+      setState(() => _error = 'সঠিক নাম, নম্বর/ইমেইল ও কমপক্ষে ৮ অক্ষরের পাসওয়ার্ড দিন।');
+      return;
+    }
+
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+
+    try {
+      final url = _isLogin ? '$kBaseUrl/api/auth/login' : '$kBaseUrl/api/auth/signup';
+      final body = _isLogin
+          ? {'contact': contact, 'password': password}
+          : {'name': name, 'contact': contact, 'password': password};
+
+      final res = await http
+          .post(Uri.parse(url), headers: {'Content-Type': 'application/json'}, body: jsonEncode(body))
+          .timeout(const Duration(seconds: 45));
+
+      final data = jsonDecode(utf8.decode(res.bodyBytes)) as Map<String, dynamic>;
+      if (res.statusCode == 200 && data['ok'] == true && data['user'] != null) {
+        widget.onAuthenticated(AppUser.fromJson(data['user'] as Map<String, dynamic>));
+      } else {
+        setState(() {
+          _error = (data['error'] ?? 'লগইন বা অ্যাকাউন্ট তৈরি করা যায়নি।').toString();
+          _loading = false;
+        });
+      }
+    } catch (_) {
+      setState(() {
+        _error = 'সার্ভার চালু হতে সময় নিচ্ছে। কয়েক সেকেন্ড পর আবার চেষ্টা করুন।';
+        _loading = false;
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: Center(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(20),
+          child: Card(
+            color: Colors.white,
+            elevation: 2,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  ShaderMask(
+                    shaderCallback: (bounds) => const LinearGradient(
+                      colors: [NasmulColors.blue, NasmulColors.purple, NasmulColors.pink],
+                    ).createShader(bounds),
+                    child: const Text('Nasmul', style: TextStyle(fontSize: 36, fontWeight: FontWeight.bold, color: Colors.white)),
+                  ),
+                  const Text('নাজমুল • Social, Messenger & AI', style: TextStyle(color: NasmulColors.textMuted)),
+                  const SizedBox(height: 20),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: ElevatedButton(
+                          onPressed: () => setState(() {
+                            _isLogin = true;
+                            _error = null;
+                          }),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: _isLogin ? NasmulColors.blue : const Color(0xFFF3F4F6),
+                            foregroundColor: _isLogin ? Colors.white : NasmulColors.textDark,
+                          ),
+                          child: const Text('লগইন'),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: ElevatedButton(
+                          onPressed: () => setState(() {
+                            _isLogin = false;
+                            _error = null;
+                          }),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: !_isLogin ? NasmulColors.purple : const Color(0xFFF3F4F6),
+                            foregroundColor: !_isLogin ? Colors.white : NasmulColors.textDark,
+                          ),
+                          child: const Text('নতুন অ্যাকাউন্ট'),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 16),
+                  if (!_isLogin) ...[
+                    TextField(controller: _nameCtrl, decoration: const InputDecoration(labelText: 'আপনার পুরো নাম', border: OutlineInputBorder())),
+                    const SizedBox(height: 12),
+                  ],
+                  TextField(controller: _contactCtrl, decoration: const InputDecoration(labelText: 'ফোন নম্বর, ইমেইল বা @handle', border: OutlineInputBorder())),
+                  const SizedBox(height: 12),
+                  TextField(controller: _passwordCtrl, obscureText: true, decoration: const InputDecoration(labelText: 'পাসওয়ার্ড (কমপক্ষে ৮ অক্ষর)', border: OutlineInputBorder())),
+                  if (_error != null) ...[
+                    const SizedBox(height: 12),
+                    Text(_error!, style: const TextStyle(color: Colors.red, fontSize: 13)),
+                  ],
+                  const SizedBox(height: 18),
+                  SizedBox(
+                    width: double.infinity,
+                    child: ElevatedButton(
+                      onPressed: _loading ? null : _submit,
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: _isLogin ? NasmulColors.blue : NasmulColors.purple,
+                        foregroundColor: Colors.white,
+                        padding: const EdgeInsets.symmetric(vertical: 14),
+                      ),
+                      child: Text(_loading ? 'অপেক্ষা করুন...' : (_isLogin ? 'প্রবেশ করুন' : 'অ্যাকাউন্ট খুলুন'), style: const TextStyle(fontSize: 16)),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// ==========================================
+// MAIN APP SHELL
+// ==========================================
 class MainShellScreen extends StatefulWidget {
-  const MainShellScreen({super.key});
+  final AppUser currentUser;
+  final AppLang lang;
+  final Function(AppUser) onUserUpdated;
+  final Function(AppLang) onChangeLang;
+  final VoidCallback onLogout;
+
+  const MainShellScreen({
+    super.key,
+    required this.currentUser,
+    required this.lang,
+    required this.onUserUpdated,
+    required this.onChangeLang,
+    required this.onLogout,
+  });
 
   @override
   State<MainShellScreen> createState() => _MainShellScreenState();
@@ -141,14 +483,16 @@ class _MainShellScreenState extends State<MainShellScreen> {
   bool _loadingPosts = true;
   String? _serverNote;
   List<FeedPost> _posts = [];
+  List<AppUser> _allUsers = [];
+  List<AppNotification> _notifications = [];
   final List<DownloadedVideo> _downloads = [];
-  int _notifCount = 1;
 
   @override
   void initState() {
     super.initState();
     _fetchPosts();
-    _fetchNotificationsCount();
+    _fetchUsers();
+    _fetchNotifications();
   }
 
   Future<void> _fetchPosts() async {
@@ -157,56 +501,123 @@ class _MainShellScreenState extends State<MainShellScreen> {
       _serverNote = null;
     });
     try {
-      final res = await http
-          .get(Uri.parse('$kBaseUrl/api/posts'))
-          .timeout(const Duration(seconds: 45));
+      final res = await http.get(Uri.parse('$kBaseUrl/api/posts')).timeout(const Duration(seconds: 45));
       if (res.statusCode == 200) {
         final data = jsonDecode(utf8.decode(res.bodyBytes)) as Map<String, dynamic>;
         final rawList = (data['posts'] as List<dynamic>?) ?? [];
         if (mounted) {
           setState(() {
-            _posts = rawList.map((e) => FeedPost.fromJson(e as Map<String, dynamic>)).toList();
+            _posts = rawList.map((e) => FeedPost.fromJson(e as Map<String, dynamic>, widget.currentUser.id)).toList();
             _loadingPosts = false;
           });
         }
       } else {
-        throw Exception('Status ${res.statusCode}');
+        throw Exception();
       }
     } catch (_) {
       if (mounted) {
         setState(() {
           _loadingPosts = false;
-          _serverNote = 'সার্ভার চালু হচ্ছে বা নেটওয়ার্ক ধীর। নিচে টেনে Refresh করুন।';
+          _serverNote = 'সার্ভার চালু হচ্ছে। একটু পর নিচে টেনে Refresh করুন।';
         });
       }
     }
   }
 
-  Future<void> _fetchNotificationsCount() async {
+  Future<void> _fetchUsers() async {
     try {
-      final res = await http
-          .get(Uri.parse('$kBaseUrl/api/notifications?user_id=$kCurrentUserId'))
-          .timeout(const Duration(seconds: 30));
+      final res = await http.get(Uri.parse('$kBaseUrl/api/users/list')).timeout(const Duration(seconds: 30));
       if (res.statusCode == 200) {
         final data = jsonDecode(utf8.decode(res.bodyBytes)) as Map<String, dynamic>;
-        final list = (data['notifications'] as List<dynamic>?) ?? [];
-        if (mounted) setState(() => _notifCount = list.length);
+        final list = (data['users'] as List<dynamic>?) ?? [];
+        final users = list.map((e) => AppUser.fromJson(e as Map<String, dynamic>)).toList();
+        if (mounted) {
+          setState(() => _allUsers = users);
+          for (final u in users) {
+            if (u.id == widget.currentUser.id) {
+              widget.onUserUpdated(u);
+              break;
+            }
+          }
+        }
       }
     } catch (_) {}
   }
 
-  Future<void> _createPostOnServer(String title, String body, String category, String? videoUrl) async {
-    final hasVideo = videoUrl != null && videoUrl.trim().isNotEmpty;
+  Future<void> _fetchNotifications() async {
+    try {
+      final res = await http
+          .get(Uri.parse('$kBaseUrl/api/notifications?user_id=${widget.currentUser.id}'))
+          .timeout(const Duration(seconds: 30));
+      if (res.statusCode == 200) {
+        final data = jsonDecode(utf8.decode(res.bodyBytes)) as Map<String, dynamic>;
+        final list = (data['notifications'] as List<dynamic>?) ?? [];
+        if (mounted) {
+          setState(() {
+            _notifications = list.map((e) => AppNotification.fromJson(e as Map<String, dynamic>)).toList();
+          });
+        }
+      }
+    } catch (_) {}
+  }
+
+  Future<void> _friendAction(String action, String targetId) async {
+    try {
+      final res = await http.post(
+        Uri.parse('$kBaseUrl/api/friends/action'),
+        headers: {'Content-Type': 'application/json'},
+        body: jsonEncode({'action': action, 'me_id': widget.currentUser.id, 'target_id': targetId}),
+      );
+      if (res.statusCode == 200) {
+        await _fetchUsers();
+        await _fetchNotifications();
+      }
+    } catch (_) {}
+  }
+
+  Future<void> _updateProfilePhoto({required bool isCover}) async {
+    final picker = ImagePicker();
+    final picked = await picker.pickImage(source: ImageSource.gallery, imageQuality: 80);
+    if (picked == null) return;
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('ছবি আপলোড হচ্ছে...')));
+    }
+    final uploadedUrl = await uploadFileToServer(File(picked.path));
+    if (uploadedUrl == null) return;
+
+    final body = isCover
+        ? {'id': widget.currentUser.id, 'cover': uploadedUrl}
+        : {'id': widget.currentUser.id, 'avatar': uploadedUrl};
+    try {
+      final res = await http.post(
+        Uri.parse('$kBaseUrl/api/users/update'),
+        headers: {'Content-Type': 'application/json'},
+        body: jsonEncode(body),
+      );
+      if (res.statusCode == 200) {
+        final data = jsonDecode(utf8.decode(res.bodyBytes)) as Map<String, dynamic>;
+        if (data['user'] != null) {
+          widget.onUserUpdated(AppUser.fromJson(data['user'] as Map<String, dynamic>));
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('প্রোফাইল আপডেট হয়েছে!')));
+          }
+        }
+      }
+    } catch (_) {}
+  }
+
+  Future<void> _createPostOnServer(String title, String body, String category, String? mediaUrl, String? mediaType) async {
+    final hasMedia = mediaUrl != null && mediaUrl.trim().isNotEmpty;
     final newPost = {
       'id': DateTime.now().millisecondsSinceEpoch,
-      'authorId': kCurrentUserId,
-      'name': kCurrentUserName,
+      'authorId': widget.currentUser.id,
+      'name': widget.currentUser.name,
       'time': 'এইমাত্র',
       'category': category,
       'title': title,
       'text': body,
-      if (hasVideo) 'mediaUrl': videoUrl.trim(),
-      if (hasVideo) 'mediaType': 'video',
+      if (hasMedia) 'mediaUrl': mediaUrl.trim(),
+      if (hasMedia) 'mediaType': mediaType ?? 'video',
       'views': 1,
       'tagged': [],
       'reactions': {'like': 0, 'love': 0, 'haha': 0, 'wow': 0, 'sad': 0},
@@ -225,22 +636,52 @@ class _MainShellScreenState extends State<MainShellScreen> {
         final data = jsonDecode(utf8.decode(res.bodyBytes)) as Map<String, dynamic>;
         final rawList = (data['posts'] as List<dynamic>?) ?? [];
         setState(() {
-          _posts = rawList.map((e) => FeedPost.fromJson(e as Map<String, dynamic>)).toList();
+          _posts = rawList.map((e) => FeedPost.fromJson(e as Map<String, dynamic>, widget.currentUser.id)).toList();
           _selectedIndex = 0;
         });
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('পোস্ট সফলভাবে লাইভ হয়েছে!')),
-          );
-        }
       }
-    } catch (_) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('সার্ভারে পোস্ট পাঠানো যায়নি, আবার চেষ্টা করুন।')),
-        );
+    } catch (_) {}
+  }
+
+  Future<void> _editPostOnServer(FeedPost post, String newTitle, String newBody) async {
+    try {
+      final res = await http.post(
+        Uri.parse('$kBaseUrl/api/posts'),
+        headers: {'Content-Type': 'application/json'},
+        body: jsonEncode({
+          'action': 'edit',
+          'id': post.id,
+          'user_id': widget.currentUser.id,
+          'title': newTitle,
+          'text': newBody,
+          'category': post.category,
+        }),
+      );
+      if (res.statusCode == 200) {
+        final data = jsonDecode(utf8.decode(res.bodyBytes)) as Map<String, dynamic>;
+        final rawList = (data['posts'] as List<dynamic>?) ?? [];
+        setState(() {
+          _posts = rawList.map((e) => FeedPost.fromJson(e as Map<String, dynamic>, widget.currentUser.id)).toList();
+        });
       }
-    }
+    } catch (_) {}
+  }
+
+  Future<void> _deletePostOnServer(FeedPost post) async {
+    try {
+      final res = await http.post(
+        Uri.parse('$kBaseUrl/api/posts'),
+        headers: {'Content-Type': 'application/json'},
+        body: jsonEncode({'action': 'delete', 'id': post.id, 'user_id': widget.currentUser.id}),
+      );
+      if (res.statusCode == 200) {
+        final data = jsonDecode(utf8.decode(res.bodyBytes)) as Map<String, dynamic>;
+        final rawList = (data['posts'] as List<dynamic>?) ?? [];
+        setState(() {
+          _posts = rawList.map((e) => FeedPost.fromJson(e as Map<String, dynamic>, widget.currentUser.id)).toList();
+        });
+      }
+    } catch (_) {}
   }
 
   Future<void> _reactPostOnServer(FeedPost post) async {
@@ -252,20 +693,125 @@ class _MainShellScreenState extends State<MainShellScreen> {
       await http.post(
         Uri.parse('$kBaseUrl/api/posts'),
         headers: {'Content-Type': 'application/json'},
-        body: jsonEncode({'action': 'react', 'id': post.id, 'user_id': kCurrentUserId, 'type': 'like'}),
+        body: jsonEncode({'action': 'react', 'id': post.id, 'user_id': widget.currentUser.id, 'type': 'like'}),
       );
     } catch (_) {}
   }
 
   Future<void> _commentPostOnServer(FeedPost post, String text) async {
-    setState(() => post.comments.add(PostComment(author: kCurrentUserName, text: text)));
+    setState(() => post.comments.add(PostComment(author: widget.currentUser.name, text: text)));
     try {
       await http.post(
         Uri.parse('$kBaseUrl/api/posts'),
         headers: {'Content-Type': 'application/json'},
-        body: jsonEncode({'action': 'comment', 'id': post.id, 'author': kCurrentUserName, 'text': text}),
+        body: jsonEncode({'action': 'comment', 'id': post.id, 'author': widget.currentUser.name, 'text': text}),
       );
     } catch (_) {}
+  }
+
+  void _openNotificationsSheet() async {
+    await _fetchNotifications();
+    if (!mounted) return;
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      builder: (ctx) => Container(
+        padding: const EdgeInsets.all(16),
+        height: 420,
+        child: Column(
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                const Text('নোটিফিকেশন', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                Row(
+                  children: [
+                    TextButton(
+                      onPressed: () async {
+                        await http.post(Uri.parse('$kBaseUrl/api/notifications'),
+                            headers: {'Content-Type': 'application/json'},
+                            body: jsonEncode({'user_id': widget.currentUser.id, 'action': 'read_all'}));
+                        await _fetchNotifications();
+                        if (ctx.mounted) Navigator.pop(ctx);
+                      },
+                      child: const Text('সব পড়া হয়েছে'),
+                    ),
+                    TextButton(
+                      onPressed: () async {
+                        await http.post(Uri.parse('$kBaseUrl/api/notifications'),
+                            headers: {'Content-Type': 'application/json'},
+                            body: jsonEncode({'user_id': widget.currentUser.id, 'action': 'clear'}));
+                        setState(() => _notifications = []);
+                        if (ctx.mounted) Navigator.pop(ctx);
+                      },
+                      child: const Text('মুছুন', style: TextStyle(color: Colors.red)),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+            const Divider(),
+            Expanded(
+              child: _notifications.isEmpty
+                  ? const Center(child: Text('কোনো নতুন নোটিফিকেশন নেই।'))
+                  : ListView.builder(
+                      itemCount: _notifications.length,
+                      itemBuilder: (_, i) {
+                        final n = _notifications[i];
+                        return ListTile(
+                          leading: CircleAvatar(
+                            backgroundColor: n.unread ? NasmulColors.blue : Colors.grey.shade300,
+                            child: const Icon(Icons.notifications, color: Colors.white, size: 18),
+                          ),
+                          title: Text(n.title, style: TextStyle(fontWeight: n.unread ? FontWeight.bold : FontWeight.normal)),
+                          subtitle: Text('${n.desc} • ${n.time}'),
+                        );
+                      },
+                    ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _openMessenger() {
+    Navigator.push(context, MaterialPageRoute(builder: (_) => MessengerUsersScreen(currentUser: widget.currentUser)));
+  }
+
+  void _openLanguagePicker() {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      builder: (ctx) => SizedBox(
+        height: 460,
+        child: Column(
+          children: [
+            const Padding(
+              padding: EdgeInsets.all(16),
+              child: Text('ভাষা নির্বাচন করুন (Select Language)', style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
+            ),
+            const Divider(height: 1),
+            Expanded(
+              child: ListView.builder(
+                itemCount: kLanguages.length,
+                itemBuilder: (_, i) {
+                  final l = kLanguages[i];
+                  return ListTile(
+                    title: Text(l.name),
+                    trailing: l.code == widget.lang.code ? const Icon(Icons.check_circle, color: NasmulColors.blue) : null,
+                    onTap: () {
+                      widget.onChangeLang(l);
+                      Navigator.pop(ctx);
+                    },
+                  );
+                },
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   void _addDownloadedVideo(DownloadedVideo video) {
@@ -284,25 +830,41 @@ class _MainShellScreenState extends State<MainShellScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final unreadCount = _notifications.where((n) => n.unread).length;
     final pages = [
       HomeFeedScreen(
+        currentUser: widget.currentUser,
         posts: _posts,
         loading: _loadingPosts,
         serverNote: _serverNote,
-        onRefresh: _fetchPosts,
+        onRefresh: () async {
+          await _fetchPosts();
+          await _fetchUsers();
+        },
         onReact: _reactPostOnServer,
         onComment: _commentPostOnServer,
+        onEditPost: _editPostOnServer,
+        onDeletePost: _deletePostOnServer,
         onDownloaded: _addDownloadedVideo,
         onNavigate: _openTab,
       ),
       SearchScreen(posts: _posts),
-      CreatePostScreen(onPublish: _createPostOnServer),
+      CreatePostScreen(onPublish: _createPostOnServer, postBtnLabel: widget.lang.postBtn),
       const AiStudioScreen(),
       ProfileScreen(
+        currentUser: widget.currentUser,
+        allUsers: _allUsers,
         posts: _posts,
         downloads: _downloads,
         initialTab: _profileInitialTab,
+        postBtnLabel: widget.lang.postBtn,
+        logoutLabel: widget.lang.logout,
         onOpenCreatePost: () => _openTab(2),
+        onUpdatePhoto: _updateProfilePhoto,
+        onFriendAction: _friendAction,
+        onEditPost: _editPostOnServer,
+        onDeletePost: _deletePostOnServer,
+        onLogout: widget.onLogout,
       ),
     ];
 
@@ -329,23 +891,21 @@ class _MainShellScreenState extends State<MainShellScreen> {
                     shaderCallback: (bounds) => const LinearGradient(
                       colors: [NasmulColors.blue, NasmulColors.purple, NasmulColors.pink],
                     ).createShader(bounds),
-                    child: const Text(
-                      'Nasmul',
-                      style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: Colors.white),
-                    ),
+                    child: const Text('Nasmul', style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: Colors.white)),
                   ),
                   const SizedBox(width: 6),
                   const Text('নাজমুল', style: TextStyle(fontSize: 11, color: NasmulColors.textMuted)),
                   const Spacer(),
-                  Container(
-                    width: 34,
-                    height: 34,
-                    decoration: const BoxDecoration(
-                      shape: BoxShape.circle,
-                      gradient: LinearGradient(colors: [NasmulColors.blue, NasmulColors.purple]),
-                    ),
-                    child: const Center(
-                      child: Text('N', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+                  GestureDetector(
+                    onTap: _openMessenger,
+                    child: Container(
+                      width: 34,
+                      height: 34,
+                      decoration: const BoxDecoration(
+                        shape: BoxShape.circle,
+                        gradient: LinearGradient(colors: [NasmulColors.blue, NasmulColors.purple]),
+                      ),
+                      child: const Center(child: Text('N', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold))),
                     ),
                   ),
                   const SizedBox(width: 8),
@@ -354,20 +914,16 @@ class _MainShellScreenState extends State<MainShellScreen> {
                     children: [
                       IconButton(
                         icon: const Icon(Icons.notifications_outlined, color: Color(0xFF374151)),
-                        onPressed: () {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(content: Text('আপনার $_notifCountটি নোটিফিকেশন রয়েছে')),
-                          );
-                        },
+                        onPressed: _openNotificationsSheet,
                       ),
-                      if (_notifCount > 0)
+                      if (unreadCount > 0)
                         Positioned(
                           right: 6,
                           top: 6,
                           child: Container(
                             padding: const EdgeInsets.all(4),
                             decoration: const BoxDecoration(color: Colors.red, shape: BoxShape.circle),
-                            child: Text('$_notifCount', style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold)),
+                            child: Text('$unreadCount', style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold)),
                           ),
                         ),
                     ],
@@ -375,27 +931,13 @@ class _MainShellScreenState extends State<MainShellScreen> {
                   const SizedBox(width: 4),
                   GestureDetector(
                     onTap: () => _openTab(4),
-                    child: Stack(
-                      children: [
-                        const CircleAvatar(
-                          radius: 17,
-                          backgroundColor: NasmulColors.blue,
-                          child: Icon(Icons.person, color: Colors.white, size: 20),
-                        ),
-                        Positioned(
-                          right: 0,
-                          bottom: 0,
-                          child: Container(
-                            width: 10,
-                            height: 10,
-                            decoration: BoxDecoration(
-                              color: Colors.green,
-                              shape: BoxShape.circle,
-                              border: Border.all(color: Colors.white, width: 1.5),
-                            ),
-                          ),
-                        ),
-                      ],
+                    child: CircleAvatar(
+                      radius: 17,
+                      backgroundColor: NasmulColors.blue,
+                      backgroundImage: widget.currentUser.avatar.isNotEmpty ? NetworkImage(widget.currentUser.avatar) : null,
+                      child: widget.currentUser.avatar.isEmpty
+                          ? Text(widget.currentUser.name[0], style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold))
+                          : null,
                     ),
                   ),
                 ],
@@ -419,8 +961,8 @@ class _MainShellScreenState extends State<MainShellScreen> {
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceAround,
         children: [
-          _navItem(0, Icons.home_rounded, 'হোম'),
-          _navItem(1, Icons.search_rounded, 'অনুসন্ধান'),
+          _navItem(0, Icons.home_rounded, widget.lang.home),
+          _navItem(1, Icons.search_rounded, widget.lang.search),
           GestureDetector(
             onTap: () => _openTab(2),
             child: Transform.translate(
@@ -437,8 +979,8 @@ class _MainShellScreenState extends State<MainShellScreen> {
               ),
             ),
           ),
-          _navItem(3, Icons.auto_awesome, 'এআই স্টুডিও'),
-          _navItem(4, Icons.person_outline, 'প্রোফাইল'),
+          _navItem(3, Icons.auto_awesome, widget.lang.ai),
+          _navItem(4, Icons.person_outline, widget.lang.profile),
         ],
       ),
     );
@@ -472,18 +1014,21 @@ class _MainShellScreenState extends State<MainShellScreen> {
           children: [
             Row(
               children: [
-                const CircleAvatar(
+                CircleAvatar(
                   radius: 24,
                   backgroundColor: NasmulColors.blue,
-                  child: Icon(Icons.person, color: Colors.white, size: 26),
+                  backgroundImage: widget.currentUser.avatar.isNotEmpty ? NetworkImage(widget.currentUser.avatar) : null,
+                  child: widget.currentUser.avatar.isEmpty
+                      ? Text(widget.currentUser.name[0], style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.bold))
+                      : null,
                 ),
                 const SizedBox(width: 12),
-                const Expanded(
+                Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(kCurrentUserName, style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
-                      Text('@nasmul_official', style: TextStyle(fontSize: 12, color: NasmulColors.textMuted)),
+                      Text(widget.currentUser.name, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
+                      Text(widget.currentUser.handle, style: const TextStyle(fontSize: 12, color: NasmulColors.textMuted)),
                     ],
                   ),
                 ),
@@ -491,25 +1036,42 @@ class _MainShellScreenState extends State<MainShellScreen> {
               ],
             ),
             const Divider(height: 24),
-            _drawerTile(Icons.home_rounded, 'হোম পেজ', NasmulColors.blue, () {
+            _drawerTile(Icons.home_rounded, widget.lang.home, NasmulColors.blue, () {
               Navigator.pop(context);
               _openTab(0);
             }),
-            _drawerTile(Icons.person, 'Nasmul প্রোফাইল', NasmulColors.purple, () {
+            _drawerTile(Icons.person, 'Nasmul ${widget.lang.profile}', NasmulColors.purple, () {
               Navigator.pop(context);
               _openTab(4, profileTab: 0);
             }),
-            _drawerTile(Icons.auto_awesome, 'Nasmul AI স্টুডিও', NasmulColors.pink, () {
+            _drawerTile(Icons.people, 'বন্ধু ও রিকোয়েস্ট', NasmulColors.blue, () {
+              Navigator.pop(context);
+              _openTab(4, profileTab: 1);
+            }),
+            _drawerTile(Icons.auto_awesome, 'Nasmul ${widget.lang.ai}', NasmulColors.pink, () {
               Navigator.pop(context);
               _openTab(3);
+            }),
+            _drawerTile(Icons.chat_bubble_outline, 'মেসেজ ও চ্যাট (Messenger)', NasmulColors.indigo, () {
+              Navigator.pop(context);
+              _openMessenger();
+            }),
+            _drawerTile(Icons.notifications, 'নোটিফিকেশন', Colors.red, () {
+              Navigator.pop(context);
+              _openNotificationsSheet();
             }),
             _drawerTile(Icons.download_rounded, 'ডাউনলোড (Downloads)', Colors.teal, () {
               Navigator.pop(context);
               _openTab(4, profileTab: 2);
             }),
-            _drawerTile(Icons.refresh, 'লাইভ ডেটা রিফ্রেশ করুন', NasmulColors.indigo, () {
+            _drawerTile(Icons.language, 'ভাষা পরিবর্তন (${widget.lang.name})', Colors.deepOrange, () {
               Navigator.pop(context);
-              _fetchPosts();
+              _openLanguagePicker();
+            }),
+            const Divider(),
+            _drawerTile(Icons.logout, widget.lang.logout, Colors.red, () {
+              Navigator.pop(context);
+              widget.onLogout();
             }),
           ],
         ),
@@ -527,24 +1089,224 @@ class _MainShellScreenState extends State<MainShellScreen> {
   }
 }
 
+// ==========================================
+// MESSENGER USERS & LIVE CHAT SCREEN
+// ==========================================
+class MessengerUsersScreen extends StatefulWidget {
+  final AppUser currentUser;
+  const MessengerUsersScreen({super.key, required this.currentUser});
+
+  @override
+  State<MessengerUsersScreen> createState() => _MessengerUsersScreenState();
+}
+
+class _MessengerUsersScreenState extends State<MessengerUsersScreen> {
+  List<AppUser> _users = [];
+  bool _loading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadUsers();
+  }
+
+  Future<void> _loadUsers() async {
+    try {
+      final res = await http.get(Uri.parse('$kBaseUrl/api/users/list')).timeout(const Duration(seconds: 35));
+      if (res.statusCode == 200) {
+        final data = jsonDecode(utf8.decode(res.bodyBytes)) as Map<String, dynamic>;
+        final list = (data['users'] as List<dynamic>?) ?? [];
+        if (mounted) {
+          setState(() {
+            _users = list
+                .map((e) => AppUser.fromJson(e as Map<String, dynamic>))
+                .where((u) => u.id != widget.currentUser.id)
+                .toList();
+            _loading = false;
+          });
+        }
+      }
+    } catch (_) {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Nasmul মেসেঞ্জার'), backgroundColor: Colors.white),
+      body: _loading
+          ? const Center(child: CircularProgressIndicator())
+          : _users.isEmpty
+              ? const Center(child: Text('কোনো বন্ধু পাওয়া যায়নি।'))
+              : ListView.builder(
+                  padding: const EdgeInsets.all(12),
+                  itemCount: _users.length,
+                  itemBuilder: (_, i) {
+                    final u = _users[i];
+                    return Card(
+                      color: Colors.white,
+                      child: ListTile(
+                        leading: CircleAvatar(
+                          backgroundColor: NasmulColors.purple,
+                          backgroundImage: u.avatar.isNotEmpty ? NetworkImage(u.avatar) : null,
+                          child: u.avatar.isEmpty ? Text(u.name[0], style: const TextStyle(color: Colors.white)) : null,
+                        ),
+                        title: Text(u.name, style: const TextStyle(fontWeight: FontWeight.bold)),
+                        subtitle: Text(u.handle),
+                        trailing: const Icon(Icons.chat, color: NasmulColors.blue),
+                        onTap: () => Navigator.push(
+                          context,
+                          MaterialPageRoute(builder: (_) => MessengerChatScreen(currentUser: widget.currentUser, peer: u)),
+                        ),
+                      ),
+                    );
+                  },
+                ),
+    );
+  }
+}
+
+class MessengerChatScreen extends StatefulWidget {
+  final AppUser currentUser;
+  final AppUser peer;
+  const MessengerChatScreen({super.key, required this.currentUser, required this.peer});
+
+  @override
+  State<MessengerChatScreen> createState() => _MessengerChatScreenState();
+}
+
+class _MessengerChatScreenState extends State<MessengerChatScreen> {
+  final _ctrl = TextEditingController();
+  List<MessengerMsg> _messages = [];
+  Timer? _timer;
+
+  String get _room {
+    final ids = [widget.currentUser.id, widget.peer.id]..sort();
+    return '${ids[0]}_${ids[1]}';
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _pollMessages();
+    _timer = Timer.periodic(const Duration(seconds: 3), (_) => _pollMessages());
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _pollMessages() async {
+    try {
+      final res = await http
+          .get(Uri.parse('$kBaseUrl/api/chat/poll?room=$_room&viewer_id=${widget.currentUser.id}'))
+          .timeout(const Duration(seconds: 20));
+      if (res.statusCode == 200) {
+        final data = jsonDecode(utf8.decode(res.bodyBytes)) as Map<String, dynamic>;
+        final list = (data['messages'] as List<dynamic>?) ?? [];
+        if (mounted) {
+          setState(() {
+            _messages = list.map((e) => MessengerMsg.fromJson(e as Map<String, dynamic>)).toList();
+          });
+        }
+      }
+    } catch (_) {}
+  }
+
+  Future<void> _send() async {
+    final text = _ctrl.text.trim();
+    if (text.isEmpty) return;
+    _ctrl.clear();
+    final msg = {
+      'id': DateTime.now().millisecondsSinceEpoch,
+      'senderId': widget.currentUser.id,
+      'senderName': widget.currentUser.name,
+      'text': text,
+      'time': 'এইমাত্র',
+    };
+    setState(() {
+      _messages.add(MessengerMsg(senderId: widget.currentUser.id, senderName: widget.currentUser.name, text: text, time: 'এইমাত্র'));
+    });
+    try {
+      await http.post(
+        Uri.parse('$kBaseUrl/api/chat/send'),
+        headers: {'Content-Type': 'application/json'},
+        body: jsonEncode({'room': _room, 'to_user': widget.peer.id, 'msg': msg}),
+      );
+    } catch (_) {}
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: Text(widget.peer.name), backgroundColor: Colors.white),
+      body: Column(
+        children: [
+          Expanded(
+            child: ListView.builder(
+              padding: const EdgeInsets.all(12),
+              itemCount: _messages.length,
+              itemBuilder: (_, i) {
+                final m = _messages[i];
+                final isMe = m.senderId == widget.currentUser.id;
+                return Align(
+                  alignment: isMe ? Alignment.centerRight : Alignment.centerLeft,
+                  child: Container(
+                    margin: const EdgeInsets.only(bottom: 8),
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                    decoration: BoxDecoration(color: isMe ? NasmulColors.blue : Colors.white, borderRadius: BorderRadius.circular(16)),
+                    child: Text(m.text, style: TextStyle(color: isMe ? Colors.white : NasmulColors.textDark)),
+                  ),
+                );
+              },
+            ),
+          ),
+          Container(
+            color: Colors.white,
+            padding: const EdgeInsets.all(10),
+            child: Row(
+              children: [
+                Expanded(child: TextField(controller: _ctrl, decoration: const InputDecoration(hintText: 'মেসেজ লিখুন...', border: InputBorder.none))),
+                IconButton(icon: const Icon(Icons.send, color: NasmulColors.blue), onPressed: _send),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// ==========================================
+// HOME FEED SCREEN
+// ==========================================
 class HomeFeedScreen extends StatefulWidget {
+  final AppUser currentUser;
   final List<FeedPost> posts;
   final bool loading;
   final String? serverNote;
   final Future<void> Function() onRefresh;
   final Future<void> Function(FeedPost) onReact;
   final Future<void> Function(FeedPost, String) onComment;
+  final Future<void> Function(FeedPost, String, String) onEditPost;
+  final Future<void> Function(FeedPost) onDeletePost;
   final Function(DownloadedVideo) onDownloaded;
   final Function(int, {int profileTab}) onNavigate;
 
   const HomeFeedScreen({
     super.key,
+    required this.currentUser,
     required this.posts,
     required this.loading,
     required this.serverNote,
     required this.onRefresh,
     required this.onReact,
     required this.onComment,
+    required this.onEditPost,
+    required this.onDeletePost,
     required this.onDownloaded,
     required this.onNavigate,
   });
@@ -556,8 +1318,8 @@ class HomeFeedScreen extends StatefulWidget {
 class _HomeFeedScreenState extends State<HomeFeedScreen> {
   final Map<String, double> _downloadProgress = {};
 
-  Future<void> _downloadVideo(FeedPost post) async {
-    if (post.videoUrl == null) return;
+  Future<void> _downloadMedia(FeedPost post) async {
+    if (post.mediaUrl == null) return;
     final key = post.id.toString();
     try {
       final dir = await getApplicationDocumentsDirectory();
@@ -565,7 +1327,7 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
       setState(() => _downloadProgress[key] = 0.01);
 
       await Dio().download(
-        post.videoUrl!,
+        post.mediaUrl!,
         savePath,
         onReceiveProgress: (received, total) {
           if (total > 0) setState(() => _downloadProgress[key] = received / total);
@@ -582,6 +1344,34 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
     } catch (_) {
       setState(() => _downloadProgress.remove(key));
     }
+  }
+
+  void _openEditDialog(FeedPost post) {
+    final tCtrl = TextEditingController(text: post.title);
+    final bCtrl = TextEditingController(text: post.body);
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('পোস্ট এডিট করুন'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(controller: tCtrl, decoration: const InputDecoration(labelText: 'শিরোনাম')),
+            TextField(controller: bCtrl, maxLines: 3, decoration: const InputDecoration(labelText: 'বিবরণ')),
+          ],
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('বাতিল')),
+          ElevatedButton(
+            onPressed: () {
+              widget.onEditPost(post, tCtrl.text.trim(), bCtrl.text.trim());
+              Navigator.pop(ctx);
+            },
+            child: const Text('সেভ করুন'),
+          ),
+        ],
+      ),
+    );
   }
 
   void _openCommentSheet(FeedPost post) {
@@ -642,7 +1432,6 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(24),
               gradient: const LinearGradient(colors: [Color(0xFF3B82F6), NasmulColors.indigo, NasmulColors.purple]),
-              boxShadow: [BoxShadow(color: NasmulColors.indigo.withOpacity(0.25), blurRadius: 12, offset: const Offset(0, 6))],
             ),
             child: const Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -651,20 +1440,11 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text('লাইভ আপডেট', style: TextStyle(color: Colors.white70, fontSize: 12)),
-                    SizedBox(height: 2),
                     Text('ঢাকা, বাংলাদেশ', style: TextStyle(color: Colors.white, fontSize: 19, fontWeight: FontWeight.bold)),
-                    SizedBox(height: 4),
                     Text('ঢাকা আবহাওয়া • তাপমাত্রা ২১°C', style: TextStyle(color: Colors.white, fontSize: 13)),
                   ],
                 ),
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    Icon(Icons.wb_sunny_rounded, color: Colors.amberAccent, size: 32),
-                    SizedBox(height: 6),
-                    Text('রবিবার ১৩ ডিসেম্বর', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 13)),
-                  ],
-                ),
+                Icon(Icons.wb_sunny_rounded, color: Colors.amberAccent, size: 32),
               ],
             ),
           ),
@@ -693,10 +1473,6 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
                             child: const Text('খুঁজুন খবর, গান, কবিতা, ভিডিও...', style: TextStyle(color: NasmulColors.textMuted, fontSize: 13)),
                           ),
                         ),
-                        const Icon(Icons.mic, color: NasmulColors.textMuted, size: 20),
-                        const SizedBox(width: 8),
-                        const Icon(Icons.camera_alt, color: NasmulColors.textMuted, size: 20),
-                        const SizedBox(width: 8),
                         ElevatedButton(
                           onPressed: () => widget.onNavigate(1),
                           style: ElevatedButton.styleFrom(backgroundColor: NasmulColors.blue, foregroundColor: Colors.white, shape: const StadiumBorder()),
@@ -716,12 +1492,13 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
             child: ListTile(
               onTap: () => widget.onNavigate(2),
-              leading: const CircleAvatar(backgroundColor: NasmulColors.blue, child: Icon(Icons.person, color: Colors.white)),
-              title: const Text('ছবি, ভিডিও, গান, কবিতা বা স্ট্যাটাস পোস্ট করুন...', style: TextStyle(fontSize: 13, color: NasmulColors.textMuted)),
-              trailing: const Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [Icon(Icons.image, color: Colors.green), SizedBox(width: 8), Icon(Icons.video_library, color: NasmulColors.purple)],
+              leading: CircleAvatar(
+                backgroundColor: NasmulColors.blue,
+                backgroundImage: widget.currentUser.avatar.isNotEmpty ? NetworkImage(widget.currentUser.avatar) : null,
+                child: widget.currentUser.avatar.isEmpty ? const Icon(Icons.person, color: Colors.white) : null,
               ),
+              title: const Text('ছবি, ভিডিও, গান, কবিতা বা স্ট্যাটাস পোস্ট করুন...', style: TextStyle(fontSize: 13, color: NasmulColors.textMuted)),
+              trailing: const Icon(Icons.video_library, color: NasmulColors.purple),
             ),
           ),
           const SizedBox(height: 12),
@@ -730,22 +1507,13 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
               color: Colors.white,
               child: Padding(
                 padding: EdgeInsets.all(24),
-                child: Column(
-                  children: [
-                    CircularProgressIndicator(),
-                    SizedBox(height: 12),
-                    Text('nasmul.onrender.com থেকে লাইভ পোস্ট লোড হচ্ছে...'),
-                  ],
-                ),
+                child: Column(children: [CircularProgressIndicator(), SizedBox(height: 12), Text('nasmul.onrender.com থেকে লাইভ পোস্ট লোড হচ্ছে...')]),
               ),
             ),
           if (widget.serverNote != null)
             Card(
               color: Colors.amber.shade50,
-              child: ListTile(
-                title: Text(widget.serverNote!),
-                trailing: IconButton(icon: const Icon(Icons.refresh), onPressed: widget.onRefresh),
-              ),
+              child: ListTile(title: Text(widget.serverNote!), trailing: IconButton(icon: const Icon(Icons.refresh), onPressed: widget.onRefresh)),
             ),
           ...widget.posts.map((post) => _buildPostCard(post)),
         ],
@@ -756,6 +1524,10 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
   Widget _buildPostCard(FeedPost post) {
     final key = post.id.toString();
     final progress = _downloadProgress[key];
+    final isMine = post.authorId == widget.currentUser.id;
+    final isVideo = post.mediaUrl != null && (post.mediaType == 'video' || post.mediaType == 'audio');
+    final isImage = post.mediaUrl != null && post.mediaType == 'image';
+
     return Card(
       color: Colors.white,
       elevation: 0,
@@ -774,32 +1546,34 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Row(
-                        children: [
-                          Flexible(child: Text(post.author, style: const TextStyle(fontWeight: FontWeight.bold))),
-                          const SizedBox(width: 6),
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                            decoration: BoxDecoration(color: const Color(0xFFEFF6FF), borderRadius: BorderRadius.circular(12)),
-                            child: Text(post.category, style: const TextStyle(fontSize: 10, color: NasmulColors.blue)),
-                          ),
-                        ],
-                      ),
-                      Text(post.timeAndViews, style: const TextStyle(fontSize: 11, color: NasmulColors.textMuted)),
+                      Text(post.author, style: const TextStyle(fontWeight: FontWeight.bold)),
+                      Text('${post.category} • ${post.timeAndViews}', style: const TextStyle(fontSize: 11, color: NasmulColors.textMuted)),
                     ],
                   ),
                 ),
+                if (isMine)
+                  PopupMenuButton<String>(
+                    onSelected: (v) {
+                      if (v == 'edit') _openEditDialog(post);
+                      if (v == 'delete') widget.onDeletePost(post);
+                    },
+                    itemBuilder: (_) => const [
+                      PopupMenuItem(value: 'edit', child: Text('এডিট করুন')),
+                      PopupMenuItem(value: 'delete', child: Text('ডিলিট করুন', style: TextStyle(color: Colors.red))),
+                    ],
+                  ),
               ],
             ),
             const SizedBox(height: 10),
             if (post.title.isNotEmpty) Text(post.title, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
-            if (post.body.isNotEmpty) ...[
-              const SizedBox(height: 4),
-              Text(post.body, style: const TextStyle(fontSize: 14)),
-            ],
-            if (post.videoUrl != null) ...[
+            if (post.body.isNotEmpty) Text(post.body, style: const TextStyle(fontSize: 14)),
+            if (isImage) ...[
               const SizedBox(height: 10),
-              InlineVideoPlayer(videoUrl: post.videoUrl!),
+              ClipRRect(borderRadius: BorderRadius.circular(12), child: Image.network(post.mediaUrl!, fit: BoxFit.cover)),
+            ],
+            if (isVideo) ...[
+              const SizedBox(height: 10),
+              InlineVideoPlayer(videoUrl: post.mediaUrl!),
             ],
             if (progress != null) ...[
               const SizedBox(height: 8),
@@ -807,16 +1581,14 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
               Text('ডাউনলোড হচ্ছে: ${(progress * 100).toStringAsFixed(0)}%', style: const TextStyle(fontSize: 12)),
             ],
             const SizedBox(height: 8),
-            Text('👍❤️😂 ${post.likes} রিঅ্যাক্ট • ${post.comments.length}টি কমেন্ট',
-                style: const TextStyle(fontSize: 12, color: NasmulColors.textMuted)),
+            Text('👍❤️😂 ${post.likes} রিঅ্যাক্ট • ${post.comments.length}টি কমেন্ট', style: const TextStyle(fontSize: 12, color: NasmulColors.textMuted)),
             const Divider(),
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceAround,
               children: [
                 TextButton.icon(
                   onPressed: () => widget.onReact(post),
-                  icon: Icon(post.isLiked ? Icons.thumb_up : Icons.thumb_up_outlined,
-                      size: 18, color: post.isLiked ? NasmulColors.blue : NasmulColors.textMuted),
+                  icon: Icon(post.isLiked ? Icons.thumb_up : Icons.thumb_up_outlined, size: 18, color: post.isLiked ? NasmulColors.blue : NasmulColors.textMuted),
                   label: Text('লাইক', style: TextStyle(fontSize: 12, color: post.isLiked ? NasmulColors.blue : NasmulColors.textDark)),
                 ),
                 TextButton.icon(
@@ -824,9 +1596,9 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
                   icon: const Icon(Icons.comment_outlined, size: 18, color: NasmulColors.textMuted),
                   label: Text('কমেন্ট (${post.comments.length})', style: const TextStyle(fontSize: 12, color: NasmulColors.textDark)),
                 ),
-                if (post.videoUrl != null)
+                if (isVideo)
                   TextButton.icon(
-                    onPressed: progress == null ? () => _downloadVideo(post) : null,
+                    onPressed: progress == null ? () => _downloadMedia(post) : null,
                     icon: const Icon(Icons.download, size: 18, color: NasmulColors.blue),
                     label: const Text('ডাউনলোড', style: TextStyle(fontSize: 12)),
                   ),
@@ -883,7 +1655,7 @@ class _InlineVideoPlayerState extends State<InlineVideoPlayer> {
       child: Stack(
         alignment: Alignment.center,
         children: [
-          AspectRatio(aspectRatio: _controller.value.aspectRatio, child: VideoPlayer(_controller)),
+          AspectRatio(aspectRatio: _controller.value.aspectRatio > 0 ? _controller.value.aspectRatio : 16 / 9, child: VideoPlayer(_controller)),
           IconButton(
             iconSize: 52,
             color: Colors.white.withOpacity(0.85),
@@ -920,11 +1692,7 @@ class _SearchScreenState extends State<SearchScreen> {
     });
     try {
       final res = await http
-          .post(
-            Uri.parse('$kBaseUrl/api/search'),
-            headers: {'Content-Type': 'application/json'},
-            body: jsonEncode({'query': q}),
-          )
+          .post(Uri.parse('$kBaseUrl/api/search'), headers: {'Content-Type': 'application/json'}, body: jsonEncode({'query': q}))
           .timeout(const Duration(seconds: 45));
       if (res.statusCode == 200) {
         final data = jsonDecode(utf8.decode(res.bodyBytes)) as Map<String, dynamic>;
@@ -976,22 +1744,17 @@ class _SearchScreenState extends State<SearchScreen> {
         const SizedBox(height: 12),
         if (_searchingAi) const Center(child: CircularProgressIndicator()),
         if (_aiResult != null)
-          Card(
-            color: const Color(0xFFEFF6FF),
-            child: Padding(padding: const EdgeInsets.all(14), child: Text(_aiResult!)),
-          ),
-        ...filtered.map((p) => Card(
-              color: Colors.white,
-              child: ListTile(title: Text(p.title, style: const TextStyle(fontWeight: FontWeight.bold)), subtitle: Text(p.body)),
-            )),
+          Card(color: const Color(0xFFEFF6FF), child: Padding(padding: const EdgeInsets.all(14), child: Text(_aiResult!))),
+        ...filtered.map((p) => Card(color: Colors.white, child: ListTile(title: Text(p.title, style: const TextStyle(fontWeight: FontWeight.bold)), subtitle: Text(p.body)))),
       ],
     );
   }
 }
 
 class CreatePostScreen extends StatefulWidget {
-  final Future<void> Function(String, String, String, String?) onPublish;
-  const CreatePostScreen({super.key, required this.onPublish});
+  final Future<void> Function(String, String, String, String?, String?) onPublish;
+  final String postBtnLabel;
+  const CreatePostScreen({super.key, required this.onPublish, required this.postBtnLabel});
 
   @override
   State<CreatePostScreen> createState() => _CreatePostScreenState();
@@ -1000,9 +1763,28 @@ class CreatePostScreen extends StatefulWidget {
 class _CreatePostScreenState extends State<CreatePostScreen> {
   final _titleController = TextEditingController();
   final _bodyController = TextEditingController();
-  final _videoController = TextEditingController();
+  final _mediaController = TextEditingController();
   String _category = 'সাধারণ';
+  String _mediaType = 'video';
   bool _posting = false;
+
+  Future<void> _pickAndUpload({required bool isVideo}) async {
+    final picker = ImagePicker();
+    final picked = isVideo
+        ? await picker.pickVideo(source: ImageSource.gallery)
+        : await picker.pickImage(source: ImageSource.gallery, imageQuality: 80);
+    if (picked == null) return;
+    setState(() => _posting = true);
+    final url = await uploadFileToServer(File(picked.path));
+    setState(() {
+      _posting = false;
+      if (url != null) {
+        _mediaController.text = url;
+        _mediaType = isVideo ? 'video' : 'image';
+        _category = isVideo ? 'ভিডিও' : 'সাধারণ';
+      }
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -1014,43 +1796,54 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
         DropdownButtonFormField<String>(
           value: _category,
           decoration: const InputDecoration(filled: true, fillColor: Colors.white, border: OutlineInputBorder()),
-          items: ['সাধারণ', 'ভিডিও', 'শর্ট'].map((c) => DropdownMenuItem(value: c, child: Text(c))).toList(),
+          items: ['সাধারণ', 'ভিডিও', 'শর্ট', 'গান'].map((c) => DropdownMenuItem(value: c, child: Text(c))).toList(),
           onChanged: (v) => setState(() => _category = v!),
         ),
         const SizedBox(height: 12),
-        TextField(
-          controller: _titleController,
-          decoration: const InputDecoration(filled: true, fillColor: Colors.white, hintText: 'পোস্টের শিরোনাম', border: OutlineInputBorder()),
-        ),
+        TextField(controller: _titleController, decoration: const InputDecoration(filled: true, fillColor: Colors.white, hintText: 'পোস্টের শিরোনাম', border: OutlineInputBorder())),
         const SizedBox(height: 12),
-        TextField(
-          controller: _bodyController,
-          maxLines: 3,
-          decoration: const InputDecoration(filled: true, fillColor: Colors.white, hintText: 'ছবি, ভিডিও, গান, কবিতা বা স্ট্যাটাস লিখুন...', border: OutlineInputBorder()),
-        ),
+        TextField(controller: _bodyController, maxLines: 3, decoration: const InputDecoration(filled: true, fillColor: Colors.white, hintText: 'ছবি, ভিডিও, গান, কবিতা বা স্ট্যাটাস লিখুন...', border: OutlineInputBorder())),
         const SizedBox(height: 12),
-        TextField(
-          controller: _videoController,
-          decoration: const InputDecoration(filled: true, fillColor: Colors.white, hintText: 'ভিডিও লিংক (.mp4) — ঐচ্ছিক', border: OutlineInputBorder()),
+        Row(
+          children: [
+            Expanded(
+              child: OutlinedButton.icon(
+                onPressed: _posting ? null : () => _pickAndUpload(isVideo: false),
+                icon: const Icon(Icons.image, color: Colors.green),
+                label: const Text('গ্যালারি ছবি'),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: OutlinedButton.icon(
+                onPressed: _posting ? null : () => _pickAndUpload(isVideo: true),
+                icon: const Icon(Icons.video_library, color: NasmulColors.purple),
+                label: const Text('গ্যালারি ভিডিও'),
+              ),
+            ),
+          ],
         ),
+        const SizedBox(height: 10),
+        TextField(controller: _mediaController, decoration: const InputDecoration(filled: true, fillColor: Colors.white, hintText: 'মিডিয়া লিংক (.mp4 / .mp3 / ছবি) — ঐচ্ছিক', border: OutlineInputBorder())),
         const SizedBox(height: 16),
         ElevatedButton(
           onPressed: _posting
               ? null
               : () async {
-                  if (_bodyController.text.trim().isNotEmpty) {
+                  if (_bodyController.text.trim().isNotEmpty || _mediaController.text.trim().isNotEmpty) {
                     setState(() => _posting = true);
                     await widget.onPublish(
                       _titleController.text.trim().isEmpty ? 'নতুন পোস্ট' : _titleController.text.trim(),
                       _bodyController.text.trim(),
                       _category,
-                      _videoController.text,
+                      _mediaController.text,
+                      _category == 'গান' ? 'audio' : _mediaType,
                     );
                     if (mounted) setState(() => _posting = false);
                   }
                 },
           style: ElevatedButton.styleFrom(backgroundColor: NasmulColors.blue, foregroundColor: Colors.white, padding: const EdgeInsets.symmetric(vertical: 14)),
-          child: Text(_posting ? 'পোস্ট হচ্ছে...' : '+ পোস্ট করুন', style: const TextStyle(fontSize: 16)),
+          child: Text(_posting ? 'আপলোড/পোস্ট হচ্ছে...' : widget.postBtnLabel, style: const TextStyle(fontSize: 16)),
         ),
       ],
     );
@@ -1068,10 +1861,7 @@ class _AiStudioScreenState extends State<AiStudioScreen> {
   final _controller = TextEditingController();
   bool _sending = false;
   final List<ChatMessage> _chat = [
-    const ChatMessage(
-      role: 'ai',
-      text: 'আসসালামু আলাইকুম! আমি Nasmul AI। যেকোনো প্রশ্ন, গান, কবিতা বা অঙ্ক লিখুন—সার্ভার থেকে সরাসরি লাইভ উত্তর পাবেন।',
-    ),
+    const ChatMessage(role: 'ai', text: 'আসসালামু আলাইকুম! আমি Nasmul AI। যেকোনো প্রশ্ন, গান, কবিতা বা অঙ্ক লিখুন—সার্ভার থেকে সরাসরি লাইভ উত্তর পাবেন।'),
   ];
 
   Future<void> _sendPrompt([String? preset]) async {
@@ -1084,11 +1874,7 @@ class _AiStudioScreenState extends State<AiStudioScreen> {
     });
     try {
       final res = await http
-          .post(
-            Uri.parse('$kBaseUrl/ask'),
-            headers: {'Content-Type': 'application/json'},
-            body: jsonEncode({'message': text}),
-          )
+          .post(Uri.parse('$kBaseUrl/ask'), headers: {'Content-Type': 'application/json'}, body: jsonEncode({'message': text}))
           .timeout(const Duration(seconds: 45));
       final data = jsonDecode(utf8.decode(res.bodyBytes)) as Map<String, dynamic>;
       final reply = (data['reply'] ?? data['result'] ?? 'উত্তর পাওয়া যায়নি।').toString();
@@ -1137,28 +1923,13 @@ class _AiStudioScreenState extends State<AiStudioScreen> {
             ],
           ),
         ),
-        SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          padding: const EdgeInsets.symmetric(horizontal: 12),
-          child: Row(
-            children: [
-              _aiPill('একটি সুন্দর বাংলা গান লিখে দাও', 'সুর ও অডিওসহ গান বানান', Colors.pink.shade50, Colors.pink),
-              _aiPill('ছোটদের জন্য একটি মজার গল্প বলো', 'কার্টুন গল্প', Colors.indigo.shade50, NasmulColors.indigo),
-              _aiPill('বাংলাদেশ নিয়ে একটি কবিতা লিখুন', 'কবিতা লিখুন', Colors.amber.shade50, Colors.amber.shade800),
-            ],
-          ),
-        ),
-        const SizedBox(height: 8),
         Expanded(
           child: ListView.builder(
             padding: const EdgeInsets.all(12),
             itemCount: _chat.length + (_sending ? 1 : 0),
             itemBuilder: (_, i) {
               if (_sending && i == _chat.length) {
-                return const Align(
-                  alignment: Alignment.centerLeft,
-                  child: Padding(padding: EdgeInsets.all(8), child: Text('Nasmul AI লিখছে...')),
-                );
+                return const Align(alignment: Alignment.centerLeft, child: Padding(padding: EdgeInsets.all(8), child: Text('Nasmul AI লিখছে...')));
               }
               final isAi = _chat[i].role == 'ai';
               return Align(
@@ -1167,10 +1938,7 @@ class _AiStudioScreenState extends State<AiStudioScreen> {
                   margin: const EdgeInsets.only(bottom: 10),
                   padding: const EdgeInsets.all(12),
                   constraints: const BoxConstraints(maxWidth: 300),
-                  decoration: BoxDecoration(
-                    color: isAi ? const Color(0xFFF3E8FF) : const Color(0xFFDBEAFE),
-                    borderRadius: BorderRadius.circular(16),
-                  ),
+                  decoration: BoxDecoration(color: isAi ? const Color(0xFFF3E8FF) : const Color(0xFFDBEAFE), borderRadius: BorderRadius.circular(16)),
                   child: Text(_chat[i].text),
                 ),
               );
@@ -1182,12 +1950,7 @@ class _AiStudioScreenState extends State<AiStudioScreen> {
           padding: const EdgeInsets.all(10),
           child: Row(
             children: [
-              Expanded(
-                child: TextField(
-                  controller: _controller,
-                  decoration: const InputDecoration(hintText: 'Nasmul AI-কে যেকোনো প্রশ্ন করুন...', border: InputBorder.none),
-                ),
-              ),
+              Expanded(child: TextField(controller: _controller, decoration: const InputDecoration(hintText: 'Nasmul AI-কে প্রশ্ন করুন...', border: InputBorder.none))),
               ElevatedButton(
                 onPressed: _sending ? null : _sendPrompt,
                 style: ElevatedButton.styleFrom(backgroundColor: NasmulColors.purple, foregroundColor: Colors.white),
@@ -1199,32 +1962,38 @@ class _AiStudioScreenState extends State<AiStudioScreen> {
       ],
     );
   }
-
-  Widget _aiPill(String prompt, String label, Color bg, Color fg) {
-    return Padding(
-      padding: const EdgeInsets.only(right: 8),
-      child: ActionChip(
-        label: Text(label, style: TextStyle(color: fg, fontSize: 12, fontWeight: FontWeight.w600)),
-        backgroundColor: bg,
-        side: BorderSide(color: fg.withOpacity(0.3)),
-        onPressed: () => _sendPrompt(prompt),
-      ),
-    );
-  }
 }
 
 class ProfileScreen extends StatefulWidget {
+  final AppUser currentUser;
+  final List<AppUser> allUsers;
   final List<FeedPost> posts;
   final List<DownloadedVideo> downloads;
   final int initialTab;
+  final String postBtnLabel;
+  final String logoutLabel;
   final VoidCallback onOpenCreatePost;
+  final Future<void> Function({required bool isCover}) onUpdatePhoto;
+  final Future<void> Function(String, String) onFriendAction;
+  final Future<void> Function(FeedPost, String, String) onEditPost;
+  final Future<void> Function(FeedPost) onDeletePost;
+  final VoidCallback onLogout;
 
   const ProfileScreen({
     super.key,
+    required this.currentUser,
+    required this.allUsers,
     required this.posts,
     required this.downloads,
     required this.initialTab,
+    required this.postBtnLabel,
+    required this.logoutLabel,
     required this.onOpenCreatePost,
+    required this.onUpdatePhoto,
+    required this.onFriendAction,
+    required this.onEditPost,
+    required this.onDeletePost,
+    required this.onLogout,
   });
 
   @override
@@ -1242,12 +2011,33 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final myPosts = widget.posts.where((p) => p.authorId == widget.currentUser.id).toList();
+    final others = widget.allUsers.where((u) => u.id != widget.currentUser.id).toList();
+
     return ListView(
       children: [
         Container(
           height: 150,
-          decoration: const BoxDecoration(gradient: LinearGradient(colors: [NasmulColors.blue, NasmulColors.purple])),
-          child: const Center(child: Text('Nasmul Cover', style: TextStyle(color: Colors.white, fontSize: 26, fontWeight: FontWeight.bold))),
+          decoration: BoxDecoration(
+            gradient: const LinearGradient(colors: [NasmulColors.blue, NasmulColors.purple]),
+            image: widget.currentUser.cover.isNotEmpty
+                ? DecorationImage(image: NetworkImage(widget.currentUser.cover), fit: BoxFit.cover)
+                : null,
+          ),
+          child: Stack(
+            children: [
+              Positioned(
+                right: 12,
+                bottom: 12,
+                child: ElevatedButton.icon(
+                  onPressed: () => widget.onUpdatePhoto(isCover: true),
+                  icon: const Icon(Icons.camera_alt, size: 14),
+                  label: const Text('কভার ছবি বদলান', style: TextStyle(fontSize: 11)),
+                  style: ElevatedButton.styleFrom(backgroundColor: Colors.black87, foregroundColor: Colors.white),
+                ),
+              ),
+            ],
+          ),
         ),
         Container(
           color: Colors.white,
@@ -1258,26 +2048,50 @@ class _ProfileScreenState extends State<ProfileScreen> {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  const CircleAvatar(radius: 36, backgroundColor: NasmulColors.blue, child: Icon(Icons.person, color: Colors.white, size: 38)),
-                  ElevatedButton(
-                    onPressed: widget.onOpenCreatePost,
-                    style: ElevatedButton.styleFrom(backgroundColor: NasmulColors.blue, foregroundColor: Colors.white),
-                    child: const Text('+ পোস্ট করুন'),
+                  GestureDetector(
+                    onTap: () => widget.onUpdatePhoto(isCover: false),
+                    child: Stack(
+                      children: [
+                        CircleAvatar(
+                          radius: 36,
+                          backgroundColor: NasmulColors.blue,
+                          backgroundImage: widget.currentUser.avatar.isNotEmpty ? NetworkImage(widget.currentUser.avatar) : null,
+                          child: widget.currentUser.avatar.isEmpty
+                              ? Text(widget.currentUser.name[0], style: const TextStyle(color: Colors.white, fontSize: 28, fontWeight: FontWeight.bold))
+                              : null,
+                        ),
+                        const Positioned(
+                          right: 0,
+                          bottom: 0,
+                          child: CircleAvatar(radius: 12, backgroundColor: Colors.black87, child: Icon(Icons.camera_alt, size: 12, color: Colors.white)),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Row(
+                    children: [
+                      ElevatedButton(
+                        onPressed: widget.onOpenCreatePost,
+                        style: ElevatedButton.styleFrom(backgroundColor: NasmulColors.blue, foregroundColor: Colors.white),
+                        child: Text(widget.postBtnLabel),
+                      ),
+                      const SizedBox(width: 8),
+                      OutlinedButton(onPressed: widget.onLogout, child: Text(widget.logoutLabel)),
+                    ],
                   ),
                 ],
               ),
               const SizedBox(height: 10),
-              const Text(kCurrentUserName, style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
-              const Text('@nasmul_official', style: TextStyle(color: NasmulColors.textMuted)),
-              const SizedBox(height: 6),
-              const Text('ডিজিটাল ক্রিয়েটর ও ডেভেলপার 🚀'),
-              const Text('💼 সফটওয়্যার ডেভেলপার • 🎓 বাংলাদেশ', style: TextStyle(fontSize: 13, color: NasmulColors.textMuted)),
+              Text(widget.currentUser.name, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+              Text(widget.currentUser.handle, style: const TextStyle(color: NasmulColors.textMuted)),
+              if (widget.currentUser.bio.isNotEmpty) ...[const SizedBox(height: 6), Text(widget.currentUser.bio)],
+              Text('মোট বন্ধু: ${widget.currentUser.friends.length} জন', style: const TextStyle(fontWeight: FontWeight.bold, color: NasmulColors.blue)),
               const SizedBox(height: 14),
               Row(
                 children: [
                   _profileTabButton(0, 'আমার পোস্ট'),
                   const SizedBox(width: 8),
-                  _profileTabButton(1, 'বন্ধু ও রিকোয়েস্ট'),
+                  _profileTabButton(1, 'বন্ধু (${widget.currentUser.requests.length})'),
                   const SizedBox(width: 8),
                   _profileTabButton(2, 'ডাউনলোড (${widget.downloads.length})'),
                 ],
@@ -1287,21 +2101,63 @@ class _ProfileScreenState extends State<ProfileScreen> {
         ),
         const SizedBox(height: 10),
         if (_tab == 0)
-          ...widget.posts.map((p) => Card(
+          ...myPosts.map((p) => Card(
                 color: Colors.white,
                 margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                child: ListTile(title: Text(p.title, style: const TextStyle(fontWeight: FontWeight.bold)), subtitle: Text(p.body)),
+                child: ListTile(
+                  title: Text(p.title, style: const TextStyle(fontWeight: FontWeight.bold)),
+                  subtitle: Text(p.body),
+                  trailing: IconButton(
+                    icon: const Icon(Icons.delete_outline, color: Colors.red),
+                    onPressed: () => widget.onDeletePost(p),
+                  ),
+                ),
               )),
         if (_tab == 1)
-          const Padding(
-            padding: EdgeInsets.all(16),
-            child: Card(color: Colors.white, child: ListTile(title: Text('সকল বন্ধু যুক্ত আছেন (৩ জন)'))),
-          ),
+          ...others.map((u) {
+            final isFriend = widget.currentUser.friends.contains(u.id);
+            final hasIncoming = widget.currentUser.requests.contains(u.id);
+            final hasSent = u.requests.contains(widget.currentUser.id);
+            return Card(
+              color: Colors.white,
+              margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+              child: ListTile(
+                leading: CircleAvatar(
+                  backgroundColor: NasmulColors.blue,
+                  backgroundImage: u.avatar.isNotEmpty ? NetworkImage(u.avatar) : null,
+                  child: u.avatar.isEmpty ? Text(u.name[0], style: const TextStyle(color: Colors.white)) : null,
+                ),
+                title: Text(u.name, style: const TextStyle(fontWeight: FontWeight.bold)),
+                subtitle: Text(u.handle),
+                trailing: isFriend
+                    ? const Chip(label: Text('বন্ধু ✓'))
+                    : hasIncoming
+                        ? Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              ElevatedButton(
+                                onPressed: () => widget.onFriendAction('accept', u.id),
+                                style: ElevatedButton.styleFrom(backgroundColor: NasmulColors.blue, foregroundColor: Colors.white),
+                                child: const Text('Accept', style: TextStyle(fontSize: 12)),
+                              ),
+                              const SizedBox(width: 4),
+                              TextButton(
+                                onPressed: () => widget.onFriendAction('reject', u.id),
+                                child: const Text('মুছুন', style: TextStyle(color: Colors.red, fontSize: 12)),
+                              ),
+                            ],
+                          )
+                        : hasSent
+                            ? const Chip(label: Text('পাঠানো হয়েছে'))
+                            : ElevatedButton(
+                                onPressed: () => widget.onFriendAction('request', u.id),
+                                child: const Text('রিকোয়েস্ট পাঠান', style: TextStyle(fontSize: 12)),
+                              ),
+              ),
+            );
+          }),
         if (_tab == 2 && widget.downloads.isEmpty)
-          const Padding(
-            padding: EdgeInsets.all(20),
-            child: Center(child: Text('এখনো কোনো ভিডিও ডাউনলোড করা হয়নি।')),
-          ),
+          const Padding(padding: EdgeInsets.all(20), child: Center(child: Text('এখনো কোনো ভিডিও ডাউনলোড করা হয়নি।'))),
         if (_tab == 2 && widget.downloads.isNotEmpty)
           ...widget.downloads.map((d) => Card(
                 color: Colors.white,
@@ -1329,16 +2185,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
         onTap: () => setState(() => _tab = index),
         child: Container(
           padding: const EdgeInsets.symmetric(vertical: 8),
-          decoration: BoxDecoration(
-            color: active ? const Color(0xFFEFF6FF) : const Color(0xFFF3F4F6),
-            borderRadius: BorderRadius.circular(10),
-          ),
-          child: Center(
-            child: Text(
-              label,
-              style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: active ? const Color(0xFF1D4ED8) : NasmulColors.textDark),
-            ),
-          ),
+          decoration: BoxDecoration(color: active ? const Color(0xFFEFF6FF) : const Color(0xFFF3F4F6), borderRadius: BorderRadius.circular(10)),
+          child: Center(child: Text(label, style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: active ? const Color(0xFF1D4ED8) : NasmulColors.textDark))),
         ),
       ),
     );
