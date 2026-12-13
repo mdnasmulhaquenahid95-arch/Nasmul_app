@@ -29,12 +29,25 @@ jobs:
             flutter create --project-name nasmul_app --org com.nasmul .
           fi
           MANIFEST="android/app/src/main/AndroidManifest.xml"
-          if ! grep -q "android.permission.INTERNET" "$MANIFEST"; then
-            sed -i 's/<application/<uses-permission android:name="android.permission.INTERNET"\/>\n    <application/' "$MANIFEST"
-          fi
+          for PERM in \
+            "android.permission.INTERNET" \
+            "android.permission.CAMERA" \
+            "android.permission.RECORD_AUDIO" \
+            "android.permission.MODIFY_AUDIO_SETTINGS" \
+            "android.permission.ACCESS_NETWORK_STATE" \
+            "android.permission.READ_MEDIA_IMAGES" \
+            "android.permission.READ_MEDIA_VIDEO" \
+            "android.permission.READ_EXTERNAL_STORAGE"
+          do
+            if ! grep -q "$PERM" "$MANIFEST"; then
+              sed -i "s|<application|<uses-permission android:name=\"$PERM\"/>\n    <application\vert{}" "$MANIFEST"
+            fi
+          done
           if [ -f "android/app/build.gradle.kts" ]; then
+            sed -i 's/minSdk = flutter.minSdkVersion/minSdk = 23/' android/app/build.gradle.kts
             sed -i 's/android {/android {\n    lint {\n        checkReleaseBuilds = false\n        abortOnError = false\n    }/' android/app/build.gradle.kts
           elif [ -f "android/app/build.gradle" ]; then
+            sed -i 's/minSdkVersion flutter.minSdkVersion/minSdkVersion 23/' android/app/build.gradle
             sed -i 's/android {/android {\n    lintOptions {\n        checkReleaseBuilds false\n        abortOnError false\n    }/' android/app/build.gradle
           fi
 
