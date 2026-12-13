@@ -73,6 +73,12 @@ class DownloadedVideo {
   DownloadedVideo({required this.title, required this.filePath});
 }
 
+class ChatMessage {
+  final String role;
+  final String text;
+  const ChatMessage({required this.role, required this.text});
+}
+
 class MainShellScreen extends StatefulWidget {
   const MainShellScreen({super.key});
 
@@ -937,16 +943,22 @@ class AiStudioScreen extends StatefulWidget {
 class _AiStudioScreenState extends State<AiStudioScreen> {
   final _controller = TextEditingController();
   bool _voiceOn = false;
-  final List> _chat = [
-    {'role': 'ai', 'text': 'আসসালামু আলাইকুম! একই চ্যাটে আগের কথার রেশ ধরে প্রশ্ন করুন, অথবা গান, কার্টুন ভিডিও ও কবিতা বানিয়ে নিন।'},
+  final List<ChatMessage> _chat = [
+    const ChatMessage(
+      role: 'ai',
+      text: 'আসসালামু আলাইকুম! একই চ্যাটে আগের কথার রেশ ধরে প্রশ্ন করুন, অথবা গান, কার্টুন ভিডিও ও কবিতা বানিয়ে নিন।',
+    ),
   ];
 
   void _sendPrompt([String? preset]) {
     final text = (preset ?? _controller.text).trim();
     if (text.isEmpty) return;
     setState(() {
-      _chat.add({'role': 'user', 'text': text});
-      _chat.add({'role': 'ai', 'text': 'আপনার "$text" অনুরোধটি পেয়েছি! https://nasmul.onrender.com সার্ভারের API যুক্ত করলে এখান থেকেই সরাসরি উত্তর তৈরি হবে।'});
+      _chat.add(ChatMessage(role: 'user', text: text));
+      _chat.add(ChatMessage(
+        role: 'ai',
+        text: 'আপনার "$text" অনুরোধটি পেয়েছি! https://nasmul.onrender.com সার্ভারের API যুক্ত করলে এখান থেকেই সরাসরি উত্তর তৈরি হবে।',
+      ));
       _controller.clear();
     });
   }
@@ -1008,7 +1020,7 @@ class _AiStudioScreenState extends State<AiStudioScreen> {
             padding: const EdgeInsets.all(12),
             itemCount: _chat.length,
             itemBuilder: (_, i) {
-              final isAi = _chat[i]['role'] == 'ai';
+              final isAi = _chat[i].role == 'ai';
               return Align(
                 alignment: isAi ? Alignment.centerLeft : Alignment.centerRight,
                 child: Container(
@@ -1022,7 +1034,7 @@ class _AiStudioScreenState extends State<AiStudioScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(_chat[i]['text']!),
+                      Text(_chat[i].text),
                       if (isAi)
                         TextButton.icon(
                           onPressed: () {},
@@ -1180,28 +1192,27 @@ class _ProfileScreenState extends State<ProfileScreen> {
             padding: EdgeInsets.all(16),
             child: Card(color: Colors.white, child: ListTile(title: Text('সকল বন্ধু যুক্ত আছেন (৩ জন)'))),
           ),
-        if (_tab == 2)
-          if (widget.downloads.isEmpty)
-            const Padding(
-              padding: EdgeInsets.all(20),
-              child: Center(child: Text('এখনো কোনো ভিডিও ডাউনলোড করা হয়নি।')),
-            )
-          else
-            ...widget.downloads.map((d) => Card(
-                  color: Colors.white,
-                  margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                  child: Padding(
-                    padding: const EdgeInsets.all(12),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(d.title, style: const TextStyle(fontWeight: FontWeight.bold)),
-                        const SizedBox(height: 8),
-                        InlineVideoPlayer(filePath: d.filePath),
-                      ],
-                    ),
+        if (_tab == 2 && widget.downloads.isEmpty)
+          const Padding(
+            padding: EdgeInsets.all(20),
+            child: Center(child: Text('এখনো কোনো ভিডিও ডাউনলোড করা হয়নি।')),
+          ),
+        if (_tab == 2 && widget.downloads.isNotEmpty)
+          ...widget.downloads.map((d) => Card(
+                color: Colors.white,
+                margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                child: Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(d.title, style: const TextStyle(fontWeight: FontWeight.bold)),
+                      const SizedBox(height: 8),
+                      InlineVideoPlayer(filePath: d.filePath),
+                    ],
                   ),
-                )),
+                ),
+              )),
       ],
     );
   }
